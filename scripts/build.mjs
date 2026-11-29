@@ -19,8 +19,32 @@ export const CUSTOM_LABEL = { none: '无修改', custom: '有自定义' }
 
 // 收录门槛（跟插件市场同一条）：存放包文件的仓库要建满一天，挡掉当天开号刷榜。
 const MIN_REPO_AGE_MS = 24 * 60 * 60 * 1000
+const REL_TAG_RE = /^[A-Za-z0-9._-]{1,60}$/
 const DEFAULT_REPO = 'Vesna-Strivozha-cn/dsh-modpack-catalog'
 const repoAgeCache = new Map()
+
+const GH_UA = 'dsh-modpack-catalog'
+
+async function ghJson(apiPath) {
+  const res = await fetch('https://api.github.com' + apiPath, {
+    headers: { accept: 'application/vnd.github+json', 'user-agent': GH_UA },
+  })
+  if (!res.ok) return null
+  return res.json()
+}
+
+/** 读某个仓库 Release 里的资产：大小、真实下载数、下载地址。找不到返回 null。 */
+async function releaseAssetInfo(repo, tag, name) {
+  const rel = await ghJson('/repos/' + repo + '/releases/tags/' + encodeURIComponent(tag))
+  if (!rel || !Array.isArray(rel.assets)) return null
+  const asset = rel.assets.find((item) => item.name === name)
+  if (!asset) return null
+  return {
+    size: Number(asset.size) || 0,
+    downloads: Number(asset.download_count) || 0,
+    url: asset.browser_download_url || '',
+  }
+}
 
 async function repoCreatedAt(repo) {
   if (repoAgeCache.has(repo)) return repoAgeCache.get(repo)
@@ -137,7 +161,11 @@ async function main() {
     }
     const category = CATEGORIES.some((item) => item.label === raw.category) ? raw.category : '';
     if (!category) fail(problems, where, 'category 必须是：' + CATEGORIES.map((c) => c.label).join(' / '));
-    const repo = String(raw.repo || DEFAULT_REPO).trim();
+    // 包放哪：默认目录仓库 packs/（零额外步骤）；host=release 时放作者自己的 GitHub Release，
+    // 那边资产自带 download_count，构建时读出来就是「真实下载量」。
+    const host = raw.host === 'release' ? 'release' : 'repo'
+    const repo = String(raw.repo || DEFAULT_REPO).trim()
+    const releaseTag = String(raw.tag || '').trim();
     const customization = String(raw.customization || '').trim();
     if (!CUSTOM_KINDS.includes(customization)) {
       fail(problems, where, 'customization 必填，只能是 none（无修改）或 custom（有自定义）：跟着包里的格式走——轻量包写 none，混合包写 custom');
@@ -166,7 +194,7 @@ async function main() {
         fail(problems, where, '读不了包里的 dsh-modpack.json：' + String(error.message || error));
       }
     } else {
-      fail(problems, where, 'packs/ 下没有这个包文件（目录不搬文件，包必须跟着提交）');
+      fail(problems, where, 'packs/ 下没有这个包文件（目录不搬文件，包必须跟着提交；要放 Release 就把 host 写成 release）');
     }
     if (!process.env.SKIP_REPO_AGE) {
       const createdAtMs = await repoCreatedAt(repo);
@@ -223,7 +251,14 @@ async function main() {
       plugins: pluginList,
       homepage: String(raw.homepage || ''),
       repo,
-      ...(typeof raw.downloads === 'number' ? { downloads: raw.downloads } : {}),
+      ...(host === 'release'
+        ? {
+            host: 'release',
+            tag: releaseTag,
+            ...(typeof releaseDownloads === 'number' ? { downloads: releaseDownloads } : {}),
+            ...(releaseUrl ? { downloadUrl: releaseUrl } : {}),
+          }
+        : {}),
       pluginCount: pluginList.length,
     });
   }
