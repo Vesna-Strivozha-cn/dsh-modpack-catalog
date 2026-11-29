@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "builtAt": "2026-11-27T14:55:58.014Z",
+ "builtAt": "2026-11-29T05:47:53.493Z",
  "count": 1,
  "categories": [
   {
@@ -57,6 +57,8 @@
    "category": "水槽",
    "version": "1.0.0",
    "strategy": "lite",
+   "customization": "none",
+   "customizationLabel": "无修改",
    "file": "test-basic-2026-11-27-lite.dshpack",
    "sha256": "9a3938a932996aee1b90338710cf84e14bda93e184b8a95cb839746997e2914b",
    "size": 12744,
@@ -123,6 +125,7 @@
     }
    ],
    "homepage": "",
+   "repo": "Vesna-Strivozha-cn/dsh-modpack-catalog",
    "pluginCount": 9,
    "tier": "large"
   }

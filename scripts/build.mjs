@@ -11,6 +11,39 @@ const OUT = path.join(ROOT, 'packs.json');
 
 // 分类先按使用场景划分：够用，又能让浏览页一眼看懂。想加新分类在这里加，
 // 条目里用的 category 必须是这里之一（构建会挡）。
+// 收哪种包：轻量包（只记版本）与混合包（部分插件连本体一起带走）
+export const STRATEGIES = ['lite', 'hybrid']
+// 「有没有本地修改」这一栏：轻量包一律无修改，混合包按有自定义收
+export const CUSTOM_KINDS = ['none', 'custom']
+export const CUSTOM_LABEL = { none: '无修改', custom: '有自定义' }
+
+// 收录门槛（跟插件市场同一条）：存放包文件的仓库要建满一天，挡掉当天开号刷榜。
+const MIN_REPO_AGE_MS = 24 * 60 * 60 * 1000
+const DEFAULT_REPO = 'Vesna-Strivozha-cn/dsh-modpack-catalog'
+const repoAgeCache = new Map()
+
+async function repoCreatedAt(repo) {
+  if (repoAgeCache.has(repo)) return repoAgeCache.get(repo)
+  let createdAt = null
+  try {
+    const res = await fetch('https://api.github.com/repos/' + repo, {
+      headers: {
+        accept: 'application/vnd.github+json',
+        ...(process.env.GITHUB_TOKEN ? { authorization: 'Bearer ' + process.env.GITHUB_TOKEN } : {}),
+      },
+      signal: AbortSignal.timeout(15000),
+    })
+    if (res.ok) {
+      const data = await res.json()
+      createdAt = data && data.created_at ? Date.parse(data.created_at) : null
+    }
+  } catch (error) {
+    createdAt = null
+  }
+  repoAgeCache.set(repo, createdAt)
+  return createdAt
+}
+
 export const CATEGORIES = [
   { id: 'work', label: '工作办公' },
   { id: 'perf', label: '性能优化' },
@@ -104,6 +137,11 @@ async function main() {
     }
     const category = CATEGORIES.some((item) => item.label === raw.category) ? raw.category : '';
     if (!category) fail(problems, where, 'category 必须是：' + CATEGORIES.map((c) => c.label).join(' / '));
+    const repo = String(raw.repo || DEFAULT_REPO).trim();
+    const customization = String(raw.customization || '').trim();
+    if (!CUSTOM_KINDS.includes(customization)) {
+      fail(problems, where, 'customization 必填，只能是 none（无修改）或 custom（有自定义）：跟着包里的格式走——轻量包写 none，混合包写 custom');
+    }
     const fileName = String(raw.file || '').trim();
     if (!FILE_RE.test(fileName)) fail(problems, where, 'file 要指向 packs/ 下的 .dshpack 文件名');
     const sha = String(raw.sha256 || '').trim().toLowerCase();
@@ -130,9 +168,25 @@ async function main() {
     } else {
       fail(problems, where, 'packs/ 下没有这个包文件（目录不搬文件，包必须跟着提交）');
     }
+    if (!process.env.SKIP_REPO_AGE) {
+      const createdAtMs = await repoCreatedAt(repo);
+      if (!createdAtMs) {
+        fail(problems, where, '查不到存放包的仓库 ' + repo + '（写成 owner/name）：收录要求仓库建满 1 天，跟插件市场同一条门槛；本地调试可设 SKIP_REPO_AGE=1 跳过');
+      } else if (Date.now() - createdAtMs < MIN_REPO_AGE_MS) {
+        const ageHours = Math.max(0, Math.round((Date.now() - createdAtMs) / 3600000));
+        fail(problems, where, '存放包的仓库才建了 ' + ageHours + ' 小时（' + repo + '）：收录要求满 24 小时（跟插件市场同一条），到点再提交');
+      }
+    }
     if (manifest) {
       const format = String(manifest.format || 'lite');
-      if (format !== 'lite') fail(problems, where, '现在只收轻量包（包里的 format 是 ' + format + '）');
+      if (!STRATEGIES.includes(format)) {
+        fail(problems, where, '只收轻量包（lite）与混合包（hybrid）；这个包的 format 是 ' + format + '，完整包（full）请自己放发布页');
+      } else {
+        const want = format === 'lite' ? 'none' : 'custom';
+        if (CUSTOM_KINDS.includes(customization) && customization !== want) {
+          fail(problems, where, 'customization 与包不一致：包里是 ' + format + '，这一栏该写 ' + want + '（' + CUSTOM_LABEL[want] + '）');
+        }
+      }
       const text = manifest.description;
       const zhText = typeof text === 'string' ? text : String((text && text.zh) || '');
       const enText = typeof text === 'string' ? text : String((text && text.en) || '');
@@ -157,7 +211,9 @@ async function main() {
       author: String(manifest.author || '').trim(),
       category,
       version: String(manifest.version || '1.0.0'),
-      strategy: 'lite',
+      strategy: STRATEGIES.includes(String(manifest.format || 'lite')) ? String(manifest.format || 'lite') : 'lite',
+      customization: customization === 'custom' ? 'custom' : 'none',
+      customizationLabel: CUSTOM_LABEL[customization === 'custom' ? 'custom' : 'none'],
       file: fileName,
       sha256: sha,
       size,
@@ -166,6 +222,7 @@ async function main() {
       description: { zh: zhText, en: enText },
       plugins: pluginList,
       homepage: String(raw.homepage || ''),
+      repo,
       ...(typeof raw.downloads === 'number' ? { downloads: raw.downloads } : {}),
       pluginCount: pluginList.length,
     });
