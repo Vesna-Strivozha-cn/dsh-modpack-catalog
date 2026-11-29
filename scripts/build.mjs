@@ -6,7 +6,10 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DATA_DIR = path.join(ROOT, 'data', 'packs');
-const PACK_DIR = path.join(ROOT, 'packs');
+const PACK_DIR = path.join(ROOT, 'packs')
+const COVER_DIR = path.join(ROOT, 'covers')
+const COVER_RE = /^covers\/[A-Za-z0-9._-]+\.(?:png|jpe?g)$/
+const COVER_MAX = 300 * 1024;
 const OUT = path.join(ROOT, 'packs.json');
 
 // 分类先按使用场景划分：够用，又能让浏览页一眼看懂。想加新分类在这里加，
@@ -176,6 +179,16 @@ async function main() {
     if (!SHA_RE.test(sha)) fail(problems, where, '缺少合法的 sha256');
     const declaredSize = Number(raw.size) || 0;
     if (declaredSize > MAX_BYTES) fail(problems, where, 'size 不能超过 64MB');
+    // 封面可选：条目写 covers/<id>.png，文件必须跟着提交；插件里上传时会先裁成正方形再传
+    const cover = String(raw.cover || '').trim();
+    if (cover) {
+      if (!COVER_RE.test(cover)) fail(problems, where, 'cover 要写成 covers/<id>.png（只收 png / jpg）');
+      else {
+        const coverFile = path.join(ROOT, cover);
+        if (!fs.existsSync(coverFile)) fail(problems, where, 'covers/ 下没有这张封面（要一起提交）');
+        else if (fs.statSync(coverFile).size > COVER_MAX) fail(problems, where, 'cover 超过 300KB（插件里上传时裁到 256 或 512 再传）');
+      }
+    }
 
     // 包文件在仓库里就当场核对一遍：sha256 与大小必须和声明一致，
     // 免得目录里挂一个「指过去的文件早就被换掉了」的条目。
@@ -272,6 +285,7 @@ async function main() {
       redactedTotal: pluginList.reduce((sum, item) => sum + item.redacted, 0),
       groups,
       homepage: String(raw.homepage || ''),
+      ...(cover ? { cover } : {}),
       repo,
       ...(host === 'release'
         ? {
