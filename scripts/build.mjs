@@ -227,12 +227,29 @@ async function main() {
     const rawText = manifest.description;
     const zhText = typeof rawText === 'string' ? rawText : String((rawText && rawText.zh) || '');
     const enText = typeof rawText === 'string' ? rawText : String((rawText && rawText.en) || '');
-    const pluginList = (Array.isArray(manifest.plugins) ? manifest.plugins : []).map((plugin) => ({
-      name: String((plugin && plugin.name) || '').trim(),
-      version: String((plugin && plugin.version) || ''),
-      latest: Boolean(plugin && plugin.latest === true),
-      description: String((plugin && plugin.description) || ''),
-    }));
+    const pluginList = (Array.isArray(manifest.plugins) ? manifest.plugins : []).map((plugin) => {
+      const config = plugin && plugin.config && typeof plugin.config === 'object' ? plugin.config : null;
+      const configKeys = config ? Object.keys(config).length : 0;
+      const configIncluded = Boolean(plugin && (plugin.configIncluded === true || plugin.configMode === 'custom')) || configKeys > 0;
+      const dataIncluded = Boolean(plugin && plugin.dataIncluded === true);
+      const redacted = (Array.isArray(plugin && plugin.configRedacted) ? plugin.configRedacted.length : 0)
+        + (Array.isArray(plugin && plugin.dataRedacted) ? plugin.dataRedacted.length : 0)
+        + (Number.isFinite(Number(plugin && plugin.dataRedacted)) ? Number(plugin.dataRedacted) : 0);
+      return {
+        name: String((plugin && plugin.name) || '').trim(),
+        version: String((plugin && plugin.version) || ''),
+        latest: Boolean(plugin && plugin.latest === true),
+        description: String((plugin && plugin.description) || ''),
+        // 下面这些只给「详情页看本机情况」用：目录里先算好，客户端点开详情就不用再去下载包
+        configKeys,
+        hasConfig: configIncluded,
+        dataIncluded,
+        redacted,
+        group: String((plugin && plugin.group) || ''),
+      };
+    });
+    const configPlugins = pluginList.filter((item) => item.hasConfig).map((item) => ({ name: item.name, keys: item.configKeys }));
+    const groups = Array.from(new Set(pluginList.map((item) => item.group).filter(Boolean)));
     packs.push({
       id,
       name: String(manifest.name || id).trim(),
@@ -249,6 +266,11 @@ async function main() {
       updatedAt: String(raw.updatedAt || raw.createdAt || ''),
       description: { zh: zhText, en: enText },
       plugins: pluginList,
+      hasSpecialConfig: configPlugins.length > 0,
+      configPlugins,
+      hasData: pluginList.some((item) => item.dataIncluded),
+      redactedTotal: pluginList.reduce((sum, item) => sum + item.redacted, 0),
+      groups,
       homepage: String(raw.homepage || ''),
       repo,
       ...(host === 'release'

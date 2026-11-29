@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "builtAt": "2026-11-29T06:28:17.172Z",
+ "builtAt": "2026-11-29T07:20:16.189Z",
  "count": 2,
  "categories": [
   {
@@ -73,57 +73,107 @@
      "name": "@liustack/modlens",
      "version": "",
      "latest": true,
-     "description": ""
+     "description": "",
+     "configKeys": 0,
+     "hasConfig": false,
+     "dataIncluded": false,
+     "redacted": 0,
+     "group": ""
     },
     {
      "name": "billion-context",
      "version": "",
      "latest": true,
-     "description": ""
+     "description": "",
+     "configKeys": 0,
+     "hasConfig": false,
+     "dataIncluded": false,
+     "redacted": 0,
+     "group": ""
     },
     {
      "name": "cc-safety-net",
      "version": "",
      "latest": true,
-     "description": ""
+     "description": "",
+     "configKeys": 0,
+     "hasConfig": false,
+     "dataIncluded": false,
+     "redacted": 0,
+     "group": ""
     },
     {
      "name": "dsh-better-sidebar",
      "version": "",
      "latest": true,
-     "description": ""
+     "description": "",
+     "configKeys": 0,
+     "hasConfig": false,
+     "dataIncluded": false,
+     "redacted": 0,
+     "group": ""
     },
     {
      "name": "dsh-context",
      "version": "",
      "latest": true,
-     "description": ""
+     "description": "",
+     "configKeys": 0,
+     "hasConfig": false,
+     "dataIncluded": false,
+     "redacted": 0,
+     "group": ""
     },
     {
      "name": "dsh-ops",
      "version": "",
      "latest": true,
-     "description": ""
+     "description": "",
+     "configKeys": 0,
+     "hasConfig": false,
+     "dataIncluded": false,
+     "redacted": 0,
+     "group": ""
     },
     {
      "name": "dsh-whale-widget",
      "version": "",
      "latest": true,
-     "description": ""
+     "description": "",
+     "configKeys": 0,
+     "hasConfig": false,
+     "dataIncluded": false,
+     "redacted": 0,
+     "group": ""
     },
     {
      "name": "dsh-plugin-wallpaper-engine",
      "version": "",
      "latest": true,
-     "description": ""
+     "description": "",
+     "configKeys": 0,
+     "hasConfig": false,
+     "dataIncluded": false,
+     "redacted": 0,
+     "group": ""
     },
     {
      "name": "dshmarket",
      "version": "",
      "latest": true,
-     "description": ""
+     "description": "",
+     "configKeys": 0,
+     "hasConfig": false,
+     "dataIncluded": false,
+     "redacted": 0,
+     "group": ""
     }
    ],
+   "hasSpecialConfig": false,
+   "configPlugins": [],
+   "hasData": false,
+   "redactedTotal": 0,
+   "groups": [],
    "homepage": "",
    "repo": "Vesna-Strivozha-cn/dsh-modpack-catalog",
    "pluginCount": 9,
@@ -152,15 +202,30 @@
      "name": "dsh-context",
      "version": "",
      "latest": true,
-     "description": ""
+     "description": "",
+     "configKeys": 0,
+     "hasConfig": false,
+     "dataIncluded": false,
+     "redacted": 0,
+     "group": ""
     },
     {
      "name": "dsh-ops",
      "version": "",
      "latest": true,
-     "description": ""
+     "description": "",
+     "configKeys": 0,
+     "hasConfig": false,
+     "dataIncluded": false,
+     "redacted": 0,
+     "group": ""
     }
    ],
+   "hasSpecialConfig": false,
+   "configPlugins": [],
+   "hasData": false,
+   "redactedTotal": 0,
+   "groups": [],
    "homepage": "https://github.com/Vesna-Strivozha-cn/dsh-modpack-kit",
    "repo": "Vesna-Strivozha-cn/dsh-modpack-catalog",
    "pluginCount": 2,
