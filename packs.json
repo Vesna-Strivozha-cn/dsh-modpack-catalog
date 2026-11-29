@@ -1,7 +1,7 @@
 {
  "schema": 1,
- "builtAt": "2026-11-29T07:20:16.189Z",
- "count": 2,
+ "builtAt": "2026-11-29T10:18:50.579Z",
+ "count": 1,
  "categories": [
   {
    "id": "work",
@@ -21,7 +21,7 @@
   {
    "id": "util",
    "label": "实用功能",
-   "count": 1
+   "count": 0
   },
   {
    "id": "dev",
@@ -178,58 +178,6 @@
    "repo": "Vesna-Strivozha-cn/dsh-modpack-catalog",
    "pluginCount": 9,
    "tier": "large"
-  },
-  {
-   "id": "upload-sandbox-test-lite",
-   "name": "上传测试包",
-   "author": "Vesna-Strivozha-cn",
-   "category": "实用功能",
-   "version": "1.0.0",
-   "strategy": "lite",
-   "customization": "none",
-   "customizationLabel": "无修改",
-   "file": "upload-sandbox-test-lite-lite.dshpack",
-   "sha256": "c7a6817bdc494582067e43f9213a4565e3e3430f3d9b90e17447148fee89d740",
-   "size": 12830,
-   "createdAt": "2026-11-29",
-   "updatedAt": "2026-11-29",
-   "description": {
-    "zh": "上传流程的沙箱测试包：把 dsh-context 与 dsh-ops 的版本记在一起，安装时按版本从插件市场取。",
-    "en": "上传流程的沙箱测试包：把 dsh-context 与 dsh-ops 的版本记在一起，安装时按版本从插件市场取。"
-   },
-   "plugins": [
-    {
-     "name": "dsh-context",
-     "version": "",
-     "latest": true,
-     "description": "",
-     "configKeys": 0,
-     "hasConfig": false,
-     "dataIncluded": false,
-     "redacted": 0,
-     "group": ""
-    },
-    {
-     "name": "dsh-ops",
-     "version": "",
-     "latest": true,
-     "description": "",
-     "configKeys": 0,
-     "hasConfig": false,
-     "dataIncluded": false,
-     "redacted": 0,
-     "group": ""
-    }
-   ],
-   "hasSpecialConfig": false,
-   "configPlugins": [],
-   "hasData": false,
-   "redactedTotal": 0,
-   "groups": [],
-   "homepage": "https://github.com/Vesna-Strivozha-cn/dsh-modpack-kit",
-   "repo": "Vesna-Strivozha-cn/dsh-modpack-catalog",
-   "pluginCount": 2,
-   "tier": "small"
   }
  ]
 }
