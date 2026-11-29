@@ -5,7 +5,8 @@ DSH 整合包目录（只存清单与元数据，不搬别人的文件）。规�
 
 - `packs.json`：机器读的目录（每日 03:17 UTC 由 `scripts/build.mjs` 重新生成并提交）。
 - `data/packs/*.json`：每个整合包一份清单，靠 PR 提交。
-- `packs/*.dshpack`：可选的包文件本体（轻量包一般只有十几 KB，放仓库里最省事；大包请放 Release，清单里写 `url` 即可）。
+- `packs/*.dshpack`：包文件本体（轻量包一般只有十几 KB，放仓库里最省事；大包或者想要真实下载量，就放自己的 Release，条目里写 `host: "release"`、`repo`、`tag`）。
+- `covers/*.png`：可选的封面（正方形、≤300 KB）。
 
 ## 分类与体量
 
@@ -36,7 +37,8 @@ DSH 整合包目录（只存清单与元数据，不搬别人的文件）。规�
   "sha256": "…64 位小写十六进制…",
   "createdAt": "2026-11-27",
   "updatedAt": "2026-11-27",
-  "homepage": ""
+  "homepage": "",
+  "cover": "covers/bili-trio.png"
 }
 ```
 
@@ -49,6 +51,8 @@ DSH 整合包目录（只存清单与元数据，不搬别人的文件）。规�
 | `id` | 3~40 位小写字母/数字/短横线，全局唯一 |
 | `category` | 必须是：工作办公 / 性能优化 / 界面美化 / 实用功能 / 开发调试 / 娱乐休闲 / 学习资料 / 水槽 / 其它；插件横跨三类以上会被自动归到「水槽」 |
 | `customization` | **必填**：`none`（无修改，轻量包）或 `custom`（有自定义，混合包）；与包里的 `format` 不一致会被挡下 |
+| `cover` | 可选：`covers/<id>.png`（png/jpg，≤ 300 KB，文件要一起提交；插件里上传时会先裁成正方形） |
+| `host` / `tag` | 可选：包托管在自己 GitHub Release 时写 `host: "release"、repo: "owner/name"、tag: "标签"`，构建读资产 `download_count` 当真实下载量 |
 | `repo` | 可选，写成 `owner/name`：存放包文件的仓库。默认是本目录仓库；若你把自己的包托管在别的仓库，填它——收录门槛会查这个仓库 |
 | `description` / `name` / `author` / `plugins` / `strategy` / `version` | **不许写**：构建从包里 `dsh-modpack.json` 读取（介绍就是打包时填的那段），写了两边会不一致 |
 | `file` | `packs/` 下的 `.dshpack` 文件名；文件在仓库里时 sha256 与 size 会被当场核对；后缀不带 `-lite` 也认 |
@@ -67,7 +71,24 @@ DSH 整合包目录（只存清单与元数据，不搬别人的文件）。规�
 - 查不到仓库（名字写错、私有仓库、没网）：同样失败，写清楚是查不到；
 - 本地调试想跳过：`SKIP_REPO_AGE=1 node scripts/build.mjs`（CI 上不要用）。
 
-## 提交流程（照这个走就不会卡）
+## 两种提交方式
+
+### 方式一：插件里一键上传（推荐，不用命令行）
+
+在 dsh-modpack-kit 的 **社区资源 → 整合包 → 上传我的整合包** 里走一遍：
+
+1. **凭据**：填一次自己的 GitHub token（classic 勾 `repo`；fine-grained 给 `contents` 与 `pull requests` 读写）。凭据只在插件内存里活着——离开上传页或上传结束就清掉，下次要重新填；不落盘、不进设置、不进整合包。
+2. **选包**：`.dshpack` 支持「选择文件…」与「浏览文件夹…」；只收轻量包（lite）与混合包（hybrid），完整包会被挡。
+3. **改词条（可选）**：名称 / 作者 / 简介 / 主页可以当场改，改了会写回包里的 `dsh-modpack.json` 并重算 sha256（所以目录显示的就是改后的）。
+4. **封面（可选）**：选图后在框里拖动、缩放，挑出要的那块；输出 256×256 或 512×512，**只上传框里那一块**（PNG，300 KB 以内），存成 `covers/<id>.png`。没有封面时列表显示分类色块。
+5. **放在哪**：
+   - **放进目录仓库**（默认）：插件自己算 sha256、写条目、fork 本仓库、开 PR，一次 PR 带三样东西：`packs/<id>-<strategy>.dshpack`、`data/packs/<id>.json`、可选的 `covers/<id>.png`。
+   - **放进我的 Release（真实下载量）**：包传到你自己的 GitHub Release 资产里，条目写 `host: release`、`repo: owner/name`、`tag: 标签`；目录构建时读资产的 `download_count`，列表里就能显示真实次数（Git 仓库里的文件没有逐文件计数）。
+6. **提交**：上传是后台任务，进度在左下角悬浮窗；完成给「打开 PR #N」，出错给「我已知晓」。合并后同上：每天一轮或手动 Run workflow。
+
+提交前想先看看长什么样：点「放进社区列表预览」，这份没上传的包会出现在列表顶部（橙色「测试预览」），可以试「下载到本地 / 下载并安装」，不会上传、不开 PR。
+
+### 方式二：自己手动提 PR
 
 **第 0 步：准备一个包（轻量包或混合包）**
 
@@ -93,10 +114,12 @@ cd dsh-modpack-catalog
 git checkout -b add-<包id>
 ```
 
-**第 3 步：放两样东西**
+**第 3 步：放东西**
 
-1. 把包放进 `packs/`：文件名只许字母数字 `.` `_` `-`，例如 `packs/test-basic-2026-11-27-lite.dshpack`；混合包同理（`…-hybrid.dshpack`）。
-2. 写 `data/packs/<id>.json`（格式见下一节）。
+1. 包放进 `packs/`：文件名只许字母数字 `.` `_` `-`，例如 `packs/test-basic-2026-11-27-lite.dshpack`。
+2. 写 `data/packs/<id>.json`（只写定位字段，格式见上一节）。
+3. 封面（可选）放进 `covers/<id>.png`，条目里写 `"cover": "covers/<id>.png"`；png/jpg、≤ 300 KB，建议正方形。
+4. 放在自己 Release 的话，条目加 `"host": "release"、"repo": "owner/name"、"tag": "标签"`，`packs/` 里就不用放包文件。
 
 **第 4 步：本地先构建一遍**
 
@@ -104,12 +127,12 @@ git checkout -b add-<包id>
 node scripts/build.mjs
 ```
 
-正常会打印 `packs.json: N 个整合包，…`；出现 `构建失败` 就按提示改（最常见：sha256 或 size 对不上、分类写错、插件版本不是 x.y.z）。
+正常会打印 `packs.json: N 个整合包，…`；出现 `构建失败` 就按提示改（最常见：sha256 或 size 对不上、分类写错、customization 与包不一致、封面超过 300 KB）。
 
 **第 5 步：提交并提 PR**
 
 ```bash
-git add packs data/packs
+git add packs data/packs covers
 git commit -m "add: <包显示名>（<分类>）"
 git push origin add-<包id>
 ```
@@ -122,7 +145,8 @@ git push origin add-<包id>
 - 想立刻进目录：仓库 Actions 页面手动 `Run workflow`（`daily.yml` 支持 `workflow_dispatch`），一轮约十几秒到一分钟。
 - 客户端（dsh-modpack-kit）最多缓存 24 小时；等不及就在「社区资源」里点一次同步。
 
-> 想撤下自己提交的条目：开 PR 删掉 `data/packs/<id>.json` 与对应包文件即可；已合并的会在下一轮目录重建后消失。
+> 想撤下自己提交的条目：开 PR 删掉 `data/packs/<id>.json`、对应包文件与封面即可；已合并的会在下一轮目录重建后消失。
+
 ## 许可与安全
 
 - 只收你自己打的包，或者你能保证有权再分发的插件组合；插件作者没写许可证的组合请先问作者。
