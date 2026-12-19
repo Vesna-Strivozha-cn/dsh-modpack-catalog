@@ -24,6 +24,8 @@ jobs:
         with:
           node-version: 22
       - name: Build packs.json
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: node scripts/build.mjs
       - name: Commit if changed
         run: |

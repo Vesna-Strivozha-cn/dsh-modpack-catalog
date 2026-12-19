@@ -28,12 +28,50 @@ const repoAgeCache = new Map()
 
 const GH_UA = 'dsh-modpack-catalog'
 
+const GH_RETRIES = 3
+
+function ghHeaders() {
+  const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN
+  return {
+    accept: 'application/vnd.github+json',
+    'user-agent': GH_UA,
+    ...(token ? { authorization: 'Bearer ' + token } : {}),
+  }
+}
+
+/** 统一走 GitHub API：带令牌（如果有），限流/网络失败自动重试，避免把临时错误吞成“查不到”。 */
+async function ghFetch(apiPath, { timeoutMs = 15000 } = {}) {
+  let lastError = null
+  for (let attempt = 1; attempt <= GH_RETRIES; attempt += 1) {
+    try {
+      const res = await fetch('https://api.github.com' + apiPath, {
+        headers: ghHeaders(),
+        signal: AbortSignal.timeout(timeoutMs),
+      })
+      if (res.ok) return res
+      const remaining = res.headers.get('x-ratelimit-remaining')
+      const retryable = res.status === 429 || res.status >= 500 || (res.status === 403 && (remaining === '0' || res.headers.get('retry-after')))
+      if (!retryable || attempt === GH_RETRIES) return res
+      const retryAfter = Number(res.headers.get('retry-after'))
+      const waitMs = Math.min(10000, Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : 500 * attempt)
+      await new Promise((resolve) => setTimeout(resolve, waitMs))
+    } catch (error) {
+      lastError = error
+      if (attempt === GH_RETRIES) throw error
+      await new Promise((resolve) => setTimeout(resolve, 500 * attempt))
+    }
+  }
+  throw lastError || new Error('GitHub API 请求失败')
+}
+
 async function ghJson(apiPath) {
-  const res = await fetch('https://api.github.com' + apiPath, {
-    headers: { accept: 'application/vnd.github+json', 'user-agent': GH_UA },
-  })
-  if (!res.ok) return null
-  return res.json()
+  try {
+    const res = await ghFetch(apiPath)
+    if (!res.ok) return null
+    return await res.json()
+  } catch (error) {
+    return null
+  }
 }
 
 /** 读某个仓库 Release 里的资产：大小、真实下载数、下载地址。找不到返回 null。 */
@@ -51,24 +89,29 @@ async function releaseAssetInfo(repo, tag, name) {
 
 async function repoCreatedAt(repo) {
   if (repoAgeCache.has(repo)) return repoAgeCache.get(repo)
-  let createdAt = null
+  let result = null
   try {
-    const res = await fetch('https://api.github.com/repos/' + repo, {
-      headers: {
-        accept: 'application/vnd.github+json',
-        ...(process.env.GITHUB_TOKEN ? { authorization: 'Bearer ' + process.env.GITHUB_TOKEN } : {}),
-      },
-      signal: AbortSignal.timeout(15000),
-    })
+    const res = await ghFetch('/repos/' + repo, { timeoutMs: 15000 })
     if (res.ok) {
       const data = await res.json()
-      createdAt = data && data.created_at ? Date.parse(data.created_at) : null
+      const createdAtMs = data && data.created_at ? Date.parse(data.created_at) : NaN
+      result = Number.isFinite(createdAtMs)
+        ? { ok: true, createdAtMs }
+        : { ok: false, reason: 'GitHub 返回的数据里没有有效的 created_at' }
+    } else if (res.status === 404) {
+      result = { ok: false, notFound: true, reason: '仓库不存在或无权访问（HTTP 404）' }
+    } else {
+      const remaining = res.headers.get('x-ratelimit-remaining')
+      const hint = res.status === 403 && remaining === '0'
+        ? '：GitHub API 限流，请确认 workflow 已传入 GITHUB_TOKEN'
+        : ''
+      result = { ok: false, reason: 'GitHub API 返回 HTTP ' + res.status + hint }
     }
   } catch (error) {
-    createdAt = null
+    result = { ok: false, reason: '请求 GitHub API 失败：' + String((error && error.message) || error) }
   }
-  repoAgeCache.set(repo, createdAt)
-  return createdAt
+  repoAgeCache.set(repo, result)
+  return result
 }
 
 export const CATEGORIES = [
@@ -210,11 +253,13 @@ async function main() {
       fail(problems, where, 'packs/ 下没有这个包文件（目录不搬文件，包必须跟着提交；要放 Release 就把 host 写成 release）');
     }
     if (!process.env.SKIP_REPO_AGE) {
-      const createdAtMs = await repoCreatedAt(repo);
-      if (!createdAtMs) {
+      const repoInfo = await repoCreatedAt(repo);
+      if (!repoInfo.ok && repoInfo.notFound) {
         fail(problems, where, '查不到存放包的仓库 ' + repo + '（写成 owner/name）：收录要求仓库建满 1 天，跟插件市场同一条门槛；本地调试可设 SKIP_REPO_AGE=1 跳过');
-      } else if (Date.now() - createdAtMs < MIN_REPO_AGE_MS) {
-        const ageHours = Math.max(0, Math.round((Date.now() - createdAtMs) / 3600000));
+      } else if (!repoInfo.ok) {
+        fail(problems, where, '查询仓库 ' + repo + ' 的创建时间失败（' + repoInfo.reason + '）：这是 GitHub API 调用问题，不是收录门槛拦截；请检查 workflow 是否传入 GITHUB_TOKEN 后重试');
+      } else if (Date.now() - repoInfo.createdAtMs < MIN_REPO_AGE_MS) {
+        const ageHours = Math.max(0, Math.round((Date.now() - repoInfo.createdAtMs) / 3600000));
         fail(problems, where, '存放包的仓库才建了 ' + ageHours + ' 小时（' + repo + '）：收录要求满 24 小时（跟插件市场同一条），到点再提交');
       }
     }
